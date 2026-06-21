@@ -6,20 +6,31 @@ from sentiment import analyze_sentiment
 RELEVANCE_THRESHOLD = 0.25
 
 
-def run_pipeline(comments, query, query_emb, video_context_emb=None):
-    comments = [clean_text(c) for c in comments]
-    comment_embs = getEmbedding(comments)
+def run_pipeline(comments, video_context_emb, query_emb=None):
+    cleaned_comments = []
+    for item in comments:
+        #item.get("text", "")
+        #extract the text safely from dictionary, if u cannot, return empty string 
+        raw = item if isinstance(item, str) else item.get("text", "") 
+        cleaned = clean_text(raw)
+        if cleaned:
+            cleaned_comments.append(cleaned)
+
+    if not cleaned_comments:
+        return []
+
+    comment_embs = getEmbedding(cleaned_comments)
 
     results = []
 
-    for comment, emb in zip(comments, comment_embs):
-        query_relevance = cosine_similarity([query_emb], [emb])[0][0]
+    for comment, emb in zip(cleaned_comments, comment_embs):
+        context_relevance = cosine_similarity([video_context_emb], [emb])[0][0]
 
-        if video_context_emb is not None:
-            context_relevance = cosine_similarity([video_context_emb], [emb])[0][0]
+        if query_emb is not None:
+            query_relevance = cosine_similarity([query_emb], [emb])[0][0]
             relevance = max(query_relevance, context_relevance)
         else:
-            relevance = query_relevance
+            relevance = context_relevance
 
         if relevance < RELEVANCE_THRESHOLD:
             sentiment = {"sentiment": "neutral", "score": 0.0}
@@ -29,7 +40,7 @@ def run_pipeline(comments, query, query_emb, video_context_emb=None):
         results.append({
             "comment": comment,
             "relevance": float(relevance),
-            "sentiment": sentiment
+            "sentiment": sentiment,
         })
 
     return results

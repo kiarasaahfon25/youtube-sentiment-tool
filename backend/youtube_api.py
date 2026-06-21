@@ -70,3 +70,26 @@ def get_video_data(query):
         videos.append(video)
 
     return videos
+
+
+def get_video_by_id(video_id):
+    response = youtube.videos().list(
+        part="snippet,statistics",
+        id=video_id,
+    ).execute()
+
+    items = response.get("items", [])
+    if not items:
+        return None
+
+    item = items[0]
+    snippet = item["snippet"]
+
+    return {
+        "video_id": video_id,
+        "title": snippet["title"],
+        "description": snippet.get("description", ""),
+        "channel": snippet["channelTitle"],
+        "published_at": snippet["publishedAt"],
+        "view_count": int(item.get("statistics", {}).get("viewCount", 0)),
+    }

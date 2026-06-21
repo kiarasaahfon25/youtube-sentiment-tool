@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+google-api-python-client
+vaderSentiment
+sentence-transformers
+scikit-learn
+numpy
