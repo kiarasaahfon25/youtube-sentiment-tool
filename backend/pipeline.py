@@ -1,29 +1,28 @@
-import os
-import numpy as np
 from utils import clean_text
 from embeddings import getEmbedding
 from sklearn.metrics.pairwise import cosine_similarity
 from sentiment import analyze_sentiment
 
-def run_pipeline(comments, query, query_emb): #this is just for comments
+RELEVANCE_THRESHOLD = 0.25
 
+
+def run_pipeline(comments, query, query_emb, video_context_emb=None):
     comments = [clean_text(c) for c in comments]
-
     comment_embs = getEmbedding(comments)
-
-    # vectorized similarity (NO LOOP NEEDED)
-    scores = cosine_similarity([query_emb], comment_embs)[0]
-
 
     results = []
 
-    #zip(comments, comment_embs) # links comment to embedding 
-
     for comment, emb in zip(comments, comment_embs):
-        relevance = cosine_similarity([query_emb], [emb])[0][0]
+        query_relevance = cosine_similarity([query_emb], [emb])[0][0]
 
-        if relevance < 0.25:
-            sentiment = "neutral"
+        if video_context_emb is not None:
+            context_relevance = cosine_similarity([video_context_emb], [emb])[0][0]
+            relevance = max(query_relevance, context_relevance)
+        else:
+            relevance = query_relevance
+
+        if relevance < RELEVANCE_THRESHOLD:
+            sentiment = {"sentiment": "neutral", "score": 0.0}
         else:
             sentiment = analyze_sentiment(comment)
 

@@ -62,6 +62,7 @@ def get_video_data(query):
         video = {
             "video_id": video_id,
             "title": item["snippet"]["title"],
+            "description": item["snippet"].get("description", ""),
             "channel": item["snippet"]["channelTitle"],
             "published_at": item["snippet"]["publishedAt"]
         }
