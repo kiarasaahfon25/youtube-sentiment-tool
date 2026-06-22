@@ -1,16 +1,14 @@
 from typing import Optional
-
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, model_validator
-
 from utils import clean_text, extract_video_id
 from youtube_api import get_video_by_id
 from comments_api import get_comments
 from pipeline import run_pipeline
 from embeddings import getEmbedding
 from video_context import build_video_context
-
+from statistics import calculateSummary
 #Fast API instance creation
 app = FastAPI(title="YouTube Sentiment API")
 
@@ -24,13 +22,23 @@ app.add_middleware(
 
 
 class VideoRequest(BaseModel):
-    url: Optional[str] = None #if no string is passed, defualt is none
+    url: Optional[str] = None
     video_id: Optional[str] = None
 
     @model_validator(mode="after")
     def require_url_or_video_id(self):
         if not self.url and not self.video_id:
             raise ValueError("Provide either 'url' or 'video_id'.")
+        return self
+
+
+class AnalyzeRequest(VideoRequest):
+    max_comments: Optional[int] = None  # None = all comments; use e.g. 20 for testing
+
+    @model_validator(mode="after")
+    def validate_max_comments(self):
+        if self.max_comments is not None and self.max_comments < 1:
+            raise ValueError("max_comments must be at least 1 when provided.")
         return self
 
 
@@ -59,20 +67,21 @@ def extract_video_id_endpoint(body: VideoRequest):
 
 
 @app.post("/analyze")
-def analyze_video(body: VideoRequest):
+def analyze_video(body: AnalyzeRequest):
     video_id = resolve_video_id(body.url, body.video_id)
 
     video = get_video_by_id(video_id)
     if not video:
         raise HTTPException(status_code=404, detail=f"No video found for ID: {video_id}")
 
-    comments = get_comments(video_id)
+    comments = get_comments(video_id, max_results=body.max_comments)
     if not comments:
         raise HTTPException(status_code=404, detail="No comments found for this video.")
 
     video_context = build_video_context(video)
     video_context_emb = getEmbedding(video_context)
     comment_results = run_pipeline(comments, video_context_emb=video_context_emb)
+    statistics = calculateSummary(comment_results)
 
     return {
         "video_id": video_id,
@@ -81,6 +90,11 @@ def analyze_video(body: VideoRequest):
             "channel": video["channel"],
             "view_count": int(video["view_count"]),
         },
-        "total_comments": len(comment_results),
+        "max_comments": body.max_comments,
+        "comments_fetched": len(comments),
+        "comments_analyzed": len(comment_results),
+        "positive_percentage": statistics["positive_percentage"],
+        "negative_percentage": statistics["negative_percentage"],
+        "neutral_percentage": statistics["neutral_percentage"],
         "comments": comment_results,
     }
