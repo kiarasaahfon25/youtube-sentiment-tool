@@ -3,7 +3,15 @@ from embeddings import getEmbedding
 from sklearn.metrics.pairwise import cosine_similarity
 from sentiment import analyze_sentiment
 
-RELEVANCE_THRESHOLD = 0.25
+# Used for tagging/filtering only — does not override sentiment labels
+RELEVANCE_THRESHOLD = 0.20
+# Even low-relevance comments keep most of their sentiment score (0.75–100%)
+RELEVANCE_SCORE_FLOOR = 0.75
+
+
+def _relevance_adjusted_score(raw_score, relevance):
+    weight = RELEVANCE_SCORE_FLOOR + (1 - RELEVANCE_SCORE_FLOOR) * max(0.0, relevance)
+    return round(raw_score * weight, 4)
 
 
 def run_pipeline(comments, video_context_emb, query_emb=None):
@@ -32,15 +40,19 @@ def run_pipeline(comments, video_context_emb, query_emb=None):
         else:
             relevance = context_relevance
 
-        if relevance < RELEVANCE_THRESHOLD:
-            sentiment = {"sentiment": "neutral", "score": 0.0}
-        else:
-            sentiment = analyze_sentiment(comment)
+        sentiment = analyze_sentiment(comment)
+        raw_score = float(sentiment["score"])
+        relevance = float(relevance)
 
         results.append({
             "comment": comment,
-            "relevance": float(relevance),
-            "sentiment": sentiment,
+            "relevance": relevance,
+            "relevant": bool(relevance >= RELEVANCE_THRESHOLD),
+            "sentiment": {
+                "sentiment": sentiment["sentiment"],
+                "score": raw_score,
+            },
+            "relevance_adjusted_score": _relevance_adjusted_score(raw_score, relevance),
         })
 
     return results

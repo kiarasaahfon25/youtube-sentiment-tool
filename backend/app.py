@@ -9,6 +9,7 @@ from youtube_api import get_video_by_id
 from comments_api import get_comments
 from pipeline import run_pipeline
 from embeddings import getEmbedding
+from video_context import build_video_context
 
 #Fast API instance creation
 app = FastAPI(title="YouTube Sentiment API")
@@ -69,7 +70,7 @@ def analyze_video(body: VideoRequest):
     if not comments:
         raise HTTPException(status_code=404, detail="No comments found for this video.")
 
-    video_context = clean_text(f"{video['title']} {video.get('description', '')}")
+    video_context = build_video_context(video)
     video_context_emb = getEmbedding(video_context)
     comment_results = run_pipeline(comments, video_context_emb=video_context_emb)
 
@@ -78,7 +79,7 @@ def analyze_video(body: VideoRequest):
         "video": {
             "title": video["title"],
             "channel": video["channel"],
-            "view_count": video["view_count"],
+            "view_count": int(video["view_count"]),
         },
         "total_comments": len(comment_results),
         "comments": comment_results,

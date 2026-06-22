@@ -57,7 +57,7 @@ def analyze_sentiment(text):
 
     result = classifier(text, truncation=True, max_length=512)[0]
     label = result["label"].lower()
-    score = result["score"]
+    score = float(result["score"])
 
     if label == "negative":
         score = -score
