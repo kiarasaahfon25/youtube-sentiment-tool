@@ -1,7 +1,12 @@
 #youtube search/fetch logic 
 from googleapiclient.discovery import build
+from dotenv import load_dotenv
+import os
 
-api_key = "REMOVED_API_KEY"
+load_dotenv()  # loads .env
+
+api_key =os.getenv("YT_API_KEY")
+
 
 youtube = build("youtube", "v3", developerKey=api_key)
 

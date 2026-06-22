@@ -1,7 +1,9 @@
 fastapi
 uvicorn
 google-api-python-client
-vaderSentiment
+# vaderSentiment
+transformers
+torch
 sentence-transformers
 scikit-learn
 numpy
