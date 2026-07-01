@@ -90,7 +90,6 @@ def analyze_video(body: AnalyzeRequest):
             "channel": video["channel"],
             "view_count": int(video["view_count"]),
         },
-        "max_comments": body.max_comments,
         "comments_fetched": len(comments),
         "comments_analyzed": len(comment_results),
         "positive_percentage": statistics["positive_percentage"],

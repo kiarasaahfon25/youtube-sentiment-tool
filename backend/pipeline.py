@@ -52,7 +52,9 @@ def run_pipeline(comments, video_context_emb, query_emb=None):
                 "sentiment": sentiment["sentiment"],
                 "score": raw_score,
             },
+            "probabilities": sentiment["probabilities"], 
             "relevance_adjusted_score": _relevance_adjusted_score(raw_score, relevance),
+
         })
 
     return results

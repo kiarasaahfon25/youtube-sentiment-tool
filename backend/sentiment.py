@@ -44,25 +44,40 @@
 
 # --- RoBERTa (active) ---
 from transformers import pipeline
+from transformers import AutoTokenizer, AutoModelForSequenceClassification
+import torch
+import torch.nn.functional as F
 
-classifier = pipeline(
-    "sentiment-analysis",
-    model="cardiffnlp/twitter-roberta-base-sentiment-latest",
-)
+MODEL = "cardiffnlp/twitter-roberta-base-sentiment-latest"
+
+tokenizer = AutoTokenizer.from_pretrained(MODEL)
+model = AutoModelForSequenceClassification.from_pretrained(MODEL)
+
+labels = ["negative", "neutral", "positive"]
+
+
 
 
 def analyze_sentiment(text):
     if not text or not text.strip():
-        return {"sentiment": "neutral", "score": 0.0}
+        return {"sentiment": "neutral", "score": 0.0, "probabilities": {}}
 
-    result = classifier(text, truncation=True, max_length=512)[0]
-    label = result["label"].lower()
-    score = float(result["score"])
+    inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
 
-    if label == "negative":
-        score = -score
+    with torch.no_grad():
+        outputs = model(**inputs)
+
+    probs = F.softmax(outputs.logits, dim=1)[0]
+
+    probabilities = {
+        labels[i]: round(float(probs[i]), 4)
+        for i in range(len(labels))
+    }
+
+    top_label = max(probabilities, key=probabilities.get)
 
     return {
-        "sentiment": label,
-        "score": round(score, 4),
+        "sentiment": top_label,
+        "score": probabilities[top_label],
+        "probabilities": probabilities
     }

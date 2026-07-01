@@ -14,6 +14,7 @@ YOUTUBE_PAGE_SIZE = 100
 def get_comments(video_id, max_results=None):
     """
     Fetch comments for a video with pagination.
+    Keep looping through batch until you get all comments
 
     Args:
         video_id: YouTube video ID.
