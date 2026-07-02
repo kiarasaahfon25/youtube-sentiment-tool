@@ -8,3 +8,8 @@ sentence-transformers
 scikit-learn
 numpy
 youtube-transcript-api
+bertopic
+umap-learn
+google.genai
+python-dotenv
+keybert

@@ -14,24 +14,28 @@ def _relevance_adjusted_score(raw_score, relevance):
     return round(raw_score * weight, 4)
 
 
-def run_pipeline(comments, video_context_emb, query_emb=None):
-    cleaned_comments = []
+def run_pipeline(comments, video_context_emb, query_emb=None, return_embeddings=False):
+    processed = []
     for item in comments:
-        #item.get("text", "")
-        #extract the text safely from dictionary, if u cannot, return empty string 
-        raw = item if isinstance(item, str) else item.get("text", "") 
+        raw = item if isinstance(item, str) else item.get("text", "")
         cleaned = clean_text(raw)
         if cleaned:
-            cleaned_comments.append(cleaned)
+            processed.append({
+                "comment": cleaned,
+                "likes": int(item.get("likes", 0)) if isinstance(item, dict) else 0,
+                "author": item.get("author", "") if isinstance(item, dict) else "",
+            })
 
-    if not cleaned_comments:
-        return []
+    if not processed:
+        return ([], None) if return_embeddings else []
 
-    comment_embs = getEmbedding(cleaned_comments)
+    texts = [p["comment"] for p in processed]
+    comment_embs = getEmbedding(texts)
 
     results = []
 
-    for comment, emb in zip(cleaned_comments, comment_embs):
+    for entry, emb in zip(processed, comment_embs):
+        comment = entry["comment"]
         context_relevance = cosine_similarity([video_context_emb], [emb])[0][0]
 
         if query_emb is not None:
@@ -46,17 +50,20 @@ def run_pipeline(comments, video_context_emb, query_emb=None):
 
         results.append({
             "comment": comment,
+            "likes": entry["likes"],
+            "author": entry["author"],
             "relevance": relevance,
             "relevant": bool(relevance >= RELEVANCE_THRESHOLD),
             "sentiment": {
                 "sentiment": sentiment["sentiment"],
                 "score": raw_score,
             },
-            "probabilities": sentiment["probabilities"], 
+            "probabilities": sentiment.get("probabilities", {}),
             "relevance_adjusted_score": _relevance_adjusted_score(raw_score, relevance),
-
         })
 
+    if return_embeddings:
+        return results, comment_embs
     return results
 
 

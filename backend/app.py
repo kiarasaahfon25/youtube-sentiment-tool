@@ -9,6 +9,7 @@ from pipeline import run_pipeline
 from embeddings import getEmbedding
 from video_context import build_video_context
 from statistics import calculateSummary
+from topics import extract_top_topics
 #Fast API instance creation
 app = FastAPI(title="YouTube Sentiment API")
 
@@ -22,8 +23,9 @@ app.add_middleware(
 
 
 class VideoRequest(BaseModel):
-    url: Optional[str] = None
+    url: Optional[str] = None #if no string is passed, defualt is none
     video_id: Optional[str] = None
+    max_comments: Optional[int] = None  # None = all comments; use e.g. 20 for testing
 
     @model_validator(mode="after")
     def require_url_or_video_id(self):
@@ -33,8 +35,6 @@ class VideoRequest(BaseModel):
 
 
 class AnalyzeRequest(VideoRequest):
-    max_comments: Optional[int] = None  # None = all comments; use e.g. 20 for testing
-
     @model_validator(mode="after")
     def validate_max_comments(self):
         if self.max_comments is not None and self.max_comments < 1:
@@ -80,8 +80,13 @@ def analyze_video(body: AnalyzeRequest):
 
     video_context = build_video_context(video)
     video_context_emb = getEmbedding(video_context)
-    comment_results = run_pipeline(comments, video_context_emb=video_context_emb)
+    comment_results, comment_embs = run_pipeline(
+        comments, video_context_emb=video_context_emb, return_embeddings=True
+    )
     statistics = calculateSummary(comment_results)
+    top_topics = extract_top_topics(
+        comment_results, comment_embs, video_title=video["title"]
+    )
 
     return {
         "video_id": video_id,
@@ -90,10 +95,12 @@ def analyze_video(body: AnalyzeRequest):
             "channel": video["channel"],
             "view_count": int(video["view_count"]),
         },
+        "max_comments": body.max_comments,
         "comments_fetched": len(comments),
         "comments_analyzed": len(comment_results),
         "positive_percentage": statistics["positive_percentage"],
         "negative_percentage": statistics["negative_percentage"],
         "neutral_percentage": statistics["neutral_percentage"],
+        "top_topics": top_topics,
         "comments": comment_results,
     }
