@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SentimentLens</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <div class="panel" id="panel">
+      <!-- Header -->
+      <div class="header">
+        <div class="header-left">
+          <div class="logo">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+              <polyline points="17 6 23 6 23 12"></polyline>
+            </svg>
+          </div>
+          <span class="brand">SentimentLens</span>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" id="refreshBtn" title="Refresh analysis" aria-label="Refresh">
+            <svg id="refreshIcon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+          <button class="icon-btn" id="collapseBtn" title="Collapse panel" aria-label="Collapse">
+            <svg id="collapseIcon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="18 15 12 9 6 15"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="panelBody">
+        <!-- Status / error -->
+        <div id="statusView" class="status-view hidden">
+          <p id="statusMessage" class="status-message"></p>
+          <button id="retryBtn" class="retry-btn hidden">Try again</button>
+        </div>
+
+        <!-- Results -->
+        <div id="resultsView" class="hidden">
+          <!-- Video title strip -->
+          <div class="video-strip">
+            <p id="videoTitle" class="video-title"></p>
+            <div class="video-meta">
+              <span id="commentCount"></span>
+              <span class="dot">·</span>
+              <span id="analyzedAt"></span>
+            </div>
+          </div>
+
+          <!-- Overall sentiment -->
+          <div class="overall-section">
+            <div class="overall-row">
+              <div class="sentiment-ring" id="sentimentRing">
+                <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="sentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#22c55e" />
+                      <stop offset="100%" stop-color="#4ade80" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8" stroke-linecap="round"
+                    stroke-dasharray="235.6 314.2" transform="rotate(135 60 60)" />
+                  <circle id="scoreArc" cx="60" cy="60" r="50" fill="none" stroke="url(#sentGrad)" stroke-width="8" stroke-linecap="round"
+                    stroke-dasharray="0 314.2" transform="rotate(135 60 60)" />
+                </svg>
+                <div class="ring-center">
+                  <span id="overallScore" class="ring-score">—</span>
+                  <span class="ring-label">score</span>
+                </div>
+              </div>
+              <div class="overall-text">
+                <span class="section-tag positive-tag" id="overallTag">Overall</span>
+                <p id="overallLabel" class="overall-label">Analyzing…</p>
+                <p id="overallSummary" class="overall-summary"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Breakdown bars -->
+          <div class="breakdown-section">
+            <span class="section-label">Breakdown</span>
+            <div class="bar-rows" id="breakdownBars"></div>
+          </div>
+
+          <!-- Distribution -->
+          <div class="distribution-section">
+            <div class="distribution-header">
+              <span class="section-label">Distribution</span>
+              <div class="distribution-legend" id="distributionLegend"></div>
+            </div>
+            <div class="distribution-bar" id="distributionBar"></div>
+          </div>
+
+          <!-- Top topics -->
+          <div class="topics-section">
+            <div class="topics-header">
+              <span class="section-label">Top Topics</span>
+              <span class="topics-sub">by volume</span>
+            </div>
+            <div id="topicsList" class="topics-list"></div>
+          </div>
+
+          <!-- Footer -->
+          <div class="footer">
+            <span class="footer-note">Powered by RoBERTa + BERTopic</span>
+            <button class="footer-link" id="fullReportBtn">
+              Full report
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

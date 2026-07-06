@@ -1,7 +1,8 @@
 import os
 
 from dotenv import load_dotenv
-import google.generativeai as genai
+from google import genai
+#import google.generativeai as genai
 from keybert import KeyBERT
 
 
@@ -11,15 +12,12 @@ GEMINI_MODEL = "gemini-2.5-flash"
 kw_model = KeyBERT()
 
 
-
-def _get_model():
+def _get_client():
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise ValueError("GEMINI_API_KEY is not set in environment.")
-    #initialize genai client library with API key (gives u access based on API key)
-    genai.configure(api_key=api_key) 
-    #return gen model object
-    return genai.GenerativeModel(GEMINI_MODEL) #return gen model object
+
+    return genai.Client(api_key=api_key)
 
 
 def generate_cluster_label(sample_comments, video_title=""):
@@ -39,12 +37,20 @@ def generate_cluster_label(sample_comments, video_title=""):
     )
 
     try:
-        model = _get_model()
-        response = model.generate_content(prompt)
-        #remove whitespace, double quotes and single quotes form label
+        client = _get_client()
+        
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt
+        )
+
+        # remove whitespace, double quotes and single quotes from label
         label = response.text.strip().strip('"').strip("'")
+
         return label if label else _fallback_label(sample_comments)
-    except Exception:
+
+    except Exception as e:
+        print("Gemini error:", e)
         return _fallback_label(sample_comments)
 
 #use keybert to extract keywords as a fallback method

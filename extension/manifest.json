@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "SentimentLens",
+  "description": "Analyze YouTube comment sentiment for the current video.",
+  "version": "1.1.0",
+  "minimum_chrome_version": "114",
+  "permissions": ["activeTab", "tabs", "sidePanel"],
+  "host_permissions": [
+    "http://127.0.0.1:8000/*",
+    "http://localhost:8000/*",
+    "https://www.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js" 
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Open SentimentLens"
+  }
+}
+
