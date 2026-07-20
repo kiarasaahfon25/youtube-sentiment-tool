@@ -37,7 +37,8 @@ def run_pipeline(comments, video_context_emb, query_emb=None, return_embeddings=
     for entry, emb in zip(processed, comment_embs):
         comment = entry["comment"]
         context_relevance = cosine_similarity([video_context_emb], [emb])[0][0]
-
+        
+        #to be omitted, relevance is no longer being factored
         if query_emb is not None:
             query_relevance = cosine_similarity([query_emb], [emb])[0][0]
             relevance = max(query_relevance, context_relevance)
@@ -66,6 +67,3 @@ def run_pipeline(comments, video_context_emb, query_emb=None, return_embeddings=
         return results, comment_embs
     return results
 
-
-
-#work on using less loops 

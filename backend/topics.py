@@ -154,6 +154,7 @@ def extract_top_topics(comment_results, embeddings, video_title="", top_n=TOP_N_
             key=lambda x: x[1],
             reverse=True,
         )
+        #ensures that the comments we send to llm are representative of overall sentiment (more likes means more people might feel the same way)
         sample_comments = [text for text, _ in sorted_by_likes[:8]]
         label = generate_cluster_label(sample_comments, video_title=video_title)
 
