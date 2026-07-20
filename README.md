@@ -59,7 +59,6 @@ An AI-powered Chrome extension that analyzes YouTube video comment sections to u
 3. Comments are processed through the NLP pipeline:
 
    * Cleaning and preprocessing
-   * Semantic filtering
    * Sentiment classification
    * Topic extraction
    * AI summarization
