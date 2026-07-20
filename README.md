@@ -7,7 +7,6 @@ An AI-powered Chrome extension that analyzes YouTube video comment sections to u
 * **Sentiment Analysis**
 
   * Applies the RoBERTa-based Twitter sentiment analysis model to classify YouTube comments as positive, neutral, or negative.
-  * Uses Sentence Transformers to generate contextual embeddings and measure comment relevance to the video context through cosine similarity.
 
 * **Comment Relevance Analysis**
 
