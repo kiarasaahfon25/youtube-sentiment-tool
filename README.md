@@ -2,7 +2,7 @@
 
 An AI-powered Chrome extension that analyzes YouTube video comment sections to uncover audience sentiment, and key topics.
 
-<img width="1121" height="596" alt="ytsentimentanalysis" src="https://github.com/user-attachments/assets/d252fedd-d317-4637-81c7-b106d57c39c2" />
+<img width="1000" height="500" alt="ytsentimentanalysis" src="https://github.com/user-attachments/assets/d252fedd-d317-4637-81c7-b106d57c39c2" />
 
 ## Features
 
