@@ -1,4 +1,4 @@
-# AI-Powered YouTube Comment Sentiment Analysis Extension
+# YouTube Comment Sentiment Analysis Extension
 
 An AI-powered Chrome extension that analyzes YouTube video comment sections to uncover audience sentiment, and key topics.
 
