@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 
 YOUTUBE_ID_PATTERN = re.compile(
@@ -32,18 +33,17 @@ def extract_video_id(url_or_id):
 
 
 def clean_text(text):
-    text = text.lower()
+    """Minimally clean text while preserving sentiment information."""
+    if not isinstance(text, str):
+        return ""
 
-    # remove links
-    text = re.sub(r"http\S+", "", text)
+    # Normalize Unicode characters
+    text = unicodedata.normalize("NFC", text)
 
-    # remove special characters
-    text = re.sub(r"[^a-zA-Z0-9\s]", "", text)
+    # Remove links
+    text = re.sub(r"https?://\S+", " ", text)
 
-    # remove extra spaces
+    # Remove extra whitespace
     text = re.sub(r"\s+", " ", text).strip()
-     
-    #removes numbers in between words
-    text = re.sub(r"(?<=\D)\d+(?=\D)", "", text)
 
-    return text 
+    return text
