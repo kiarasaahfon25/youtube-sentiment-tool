@@ -17,10 +17,13 @@ const ICONS = {
 let collapsed = false;
 let lastReportData = null;
 let analyzeDebounceTimer = null;
+let currentVideoId = null; // video being analyzed or shown
+let currentRequest = null; // AbortController for the request in progress
 
 const els = {
   panelBody: document.getElementById("panelBody"),
   statusView: document.getElementById("statusView"),
+  statusSpinner: document.getElementById("statusSpinner"),
   statusMessage: document.getElementById("statusMessage"),
   retryBtn: document.getElementById("retryBtn"),
   resultsView: document.getElementById("resultsView"),
@@ -42,10 +45,11 @@ const els = {
   fullReportBtn: document.getElementById("fullReportBtn"),
 };
 
-function showStatus(message, showRetry = false) {
+function showStatus(message, { showRetry = false, loading = false } = {}) {
   els.statusView.classList.remove("hidden");
   els.resultsView.classList.add("hidden");
   els.statusMessage.textContent = message;
+  els.statusSpinner.classList.toggle("hidden", !loading);
   els.retryBtn.classList.toggle("hidden", !showRetry);
 }
 
@@ -59,15 +63,27 @@ function setLoading(isLoading) {
   els.refreshBtn.disabled = isLoading;
 }
 
-//hm is this rlly needed in background.js + here?
-function isYouTubeWatchUrl(url) {
-  return (
-    url &&
-    (url.includes("youtube.com/watch") ||
-      url.includes("youtu.be/") ||
-      url.includes("youtube.com/shorts/") ||
-      url.includes("youtube.com/live/"))
-  );
+// Returns the video ID from a YouTube watch, shorts, live or youtu.be URL, otherwise null
+function getVideoId(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+
+  const host = parsed.hostname.replace(/^(www|m)\./, "");
+  const [, first, second] = parsed.pathname.split("/");
+  let id = null;
+
+  if (host === "youtu.be") {
+    id = first;
+  } else if (host === "youtube.com") {
+    if (first === "watch") id = parsed.searchParams.get("v");
+    else if (first === "shorts" || first === "live") id = second;
+  }
+
+  return /^[\w-]{11}$/.test(id || "") ? id : null;
 }
 
 //Change so that when neutral it reflects neutral and 2nd best
@@ -171,7 +187,7 @@ function renderAnalysis(data) {
 
   els.videoTitle.textContent = data.video.title;
   els.commentCount.textContent = `${data.comments_analyzed.toLocaleString()} comments analyzed`;
-  els.analyzedAt.textContent = "just now";
+  els.analyzedAt.textContent = `at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 
   els.overallScore.textContent = overall;
   updateScoreRing(overall);
@@ -199,54 +215,83 @@ async function getActiveTabUrl() {
   return tab?.url || "";
 }
 
-async function analyzeCurrentVideo() {
-  setLoading(true);
+async function requestAnalysis(url, signal) {
+  const body = { url };
+  if (MAX_COMMENTS !== null) {
+    body.max_comments = MAX_COMMENTS;
+  }
 
+  let response;
   try {
-    const url = await getActiveTabUrl();
-
-    if (!isYouTubeWatchUrl(url)) {
-      showStatus("Open a YouTube video page, then click the extension again.", true);
-      return;
-    }
-
-    const health = await fetch(`${API_BASE}/health`);
-    if (!health.ok) {
-      showStatus("Backend is offline. Start it with: uvicorn app:app --reload", true);
-      return;
-    }
-
-    const body = { url };
-    if (MAX_COMMENTS !== null) {
-      body.max_comments = MAX_COMMENTS;
-    }
-
-    const response = await fetch(`${API_BASE}/analyze`, {
+    response = await fetch(`${API_BASE}/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal,
     });
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      const detail = err.detail;
-      const message = Array.isArray(detail)
-        ? detail.map((e) => e.msg).join(", ")
-        : detail || `Analysis failed (${response.status})`;
-      throw new Error(message);
-    }
-
-    const data = await response.json();
-    renderAnalysis(data);
   } catch (error) {
-    showStatus(error.message || "Something went wrong. Is the backend running?", true);
+    if (error.name === "AbortError") throw error;
+    throw new Error("Can't reach the SentimentLens backend. Make sure it's running, then try again.");
+  }
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    const detail = err.detail;
+    const message = Array.isArray(detail)
+      ? detail.map((e) => e.msg).join(", ")
+      : detail || `Analysis failed (${response.status})`;
+    throw new Error(message);
+  }
+
+  return response.json();
+}
+
+// Cancels any request in progress so an old video can't replace the current one
+function cancelCurrentRequest() {
+  currentRequest?.abort();
+  currentRequest = null;
+  setLoading(false);
+}
+
+// force: analyze again even if this video is already loading or shown (Refresh and Try again)
+async function analyzeCurrentVideo({ force = false } = {}) {
+  const url = await getActiveTabUrl();
+  const videoId = getVideoId(url);
+
+  if (!videoId) {
+    cancelCurrentRequest();
+    currentVideoId = null;
+    showStatus("Open a YouTube video to see its comment analysis.", { showRetry: true });
+    return;
+  }
+
+  if (videoId === currentVideoId && !force) return;
+
+  cancelCurrentRequest();
+  currentVideoId = videoId;
+  const request = new AbortController();
+  currentRequest = request;
+
+  setLoading(true);
+  showStatus("Analyzing comments… This can take a few minutes for videos with a lot of comments.", { loading: true });
+
+  try {
+    const data = await requestAnalysis(url, request.signal);
+    if (request === currentRequest) renderAnalysis(data);
+  } catch (error) {
+    if (request === currentRequest) {
+      showStatus(error.message || "Something went wrong. Try again.", { showRetry: true });
+    }
   } finally {
-    setLoading(false);
+    if (request === currentRequest) {
+      currentRequest = null;
+      setLoading(false);
+    }
   }
 }
 
-els.refreshBtn.addEventListener("click", analyzeCurrentVideo);
-els.retryBtn.addEventListener("click", analyzeCurrentVideo);
+els.refreshBtn.addEventListener("click", () => analyzeCurrentVideo({ force: true }));
+els.retryBtn.addEventListener("click", () => analyzeCurrentVideo({ force: true }));
 
 els.collapseBtn.addEventListener("click", () => {
   collapsed = !collapsed;
@@ -265,10 +310,10 @@ els.fullReportBtn.addEventListener("click", () => {
 
 function scheduleAnalyze(delay = 400) {
   clearTimeout(analyzeDebounceTimer);
-  analyzeDebounceTimer = setTimeout(analyzeCurrentVideo, delay);
+  analyzeDebounceTimer = setTimeout(() => analyzeCurrentVideo(), delay);
 }
 
-document.addEventListener("DOMContentLoaded", analyzeCurrentVideo);
+document.addEventListener("DOMContentLoaded", () => analyzeCurrentVideo());
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
@@ -277,7 +322,8 @@ document.addEventListener("visibilitychange", () => {
 });
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (message.type === "YOUTUBE_NAVIGATED") {
+  // Each tab has its own panel. Hidden ones catch up through visibilitychange when shown again
+  if (message.type === "YOUTUBE_NAVIGATED" && document.visibilityState === "visible") {
     scheduleAnalyze();
   }
 });

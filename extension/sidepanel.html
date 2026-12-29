@@ -44,7 +44,8 @@
       <div id="panelBody">
         <!-- Status / error -->
         <div id="statusView" class="status-view hidden">
-          <p id="statusMessage" class="status-message"></p>
+          <div id="statusSpinner" class="status-spinner hidden" aria-hidden="true"></div>
+          <p id="statusMessage" class="status-message" role="status"></p>
           <button id="retryBtn" class="retry-btn hidden">Try again</button>
         </div>
 

@@ -73,6 +73,8 @@ def _build_topic_model(comment_count, top_n, permissive=False):
     )
 
     return BERTopic(
+        #"english" deletes all non-English characters and crashes if nothing is left
+        language="multilingual",
         umap_model=umap_model,
         hdbscan_model=hdbscan_model,
         nr_topics=top_n,
@@ -135,7 +137,7 @@ def extract_top_topics(comment_results, embeddings, video_title="", top_n=TOP_N_
         texts = [c["comment"] for c in cluster_comments]
 
         bertopic_keywords = topic_model.get_topic(cluster_id)
-        keyword_label = ", ".join(word for word, _ in bertopic_keywords[:3]) if bertopic_keywords else ""
+        keyword_label = ", ".join(word for word, _ in bertopic_keywords[:3] if word) if bertopic_keywords else ""
 
         cluster_stats.append({
             "cluster_id": cluster_id,
