@@ -95,30 +95,46 @@ Sentiment Model    Topic Modeling
 ### 1. Clone the Repository
 
 ```bash
-git clone <repository-url>
-cd youtube-sentiment-analysis
+git clone https://github.com/kiarasaahfon25/youtube-sentiment-tool.git
+cd youtube-sentiment-tool
 ```
 
 ### 2. Install Backend Dependencies
 
+Requires Python 3.11. A virtual environment keeps these packages separate from anything else on your machine.
+
 ```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+To change a dependency, edit `backend/requirements.in`, then run:
+
+```bash
+pip install -r backend/requirements.in
+pip freeze > backend/requirements.txt
 ```
 
 ### 3. Configure API Keys
 
-Create a `.env` file:
+Create a `.env` file in the project root:
 
 ```
-YOUTUBE_API_KEY=your_api_key
+YT_API_KEY=your_api_key
 GEMINI_API_KEY=your_api_key
 ```
 
 ### 4. Run the Backend
 
+With the virtual environment active:
+
 ```bash
-python app.py
+cd backend
+uvicorn app:app --host 127.0.0.1 --port 8000
 ```
+
+The first start downloads the models, so it takes longer. Check it is running at http://127.0.0.1:8000/health.
 
 ### 5. Load the Chrome Extension
 
