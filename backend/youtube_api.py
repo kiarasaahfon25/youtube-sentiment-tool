@@ -1,24 +1,16 @@
 #youtube search/fetch logic 
-from googleapiclient.discovery import build
-from dotenv import load_dotenv
-import os
+from youtube_client import execute, get_client
 
-load_dotenv()  # loads .env
-
-api_key =os.getenv("YT_API_KEY")
-
-
-youtube = build("youtube", "v3", developerKey=api_key)
 
 def search_videos(query):
-    request = youtube.search().list(
+    request = get_client().search().list(
         part="snippet", #title, description, thumbnails, channel title, publish date
         q=query, #search term
         type="video", #return video only
         maxResults=100000#max returns
     )
 
-    response = request.execute() #send request
+    response = execute(request) #send request
     return response
 
 
@@ -38,10 +30,10 @@ def get_video_data(query):
         return []  # no videos found
 
     # Fetch statistics for videos
-    stats_response = youtube.videos().list(
+    stats_response = execute(get_client().videos().list(
         part="statistics",
         id=",".join(video_ids)
-    ).execute()
+    ))
 
     # Map id to stats
     stats_map = {item["id"]: item for item in stats_response["items"]}
@@ -78,10 +70,10 @@ def get_video_data(query):
 
 
 def get_video_by_id(video_id):
-    response = youtube.videos().list(
+    response = execute(get_client().videos().list(
         part="snippet,statistics",
         id=video_id,
-    ).execute()
+    ))
 
     items = response.get("items", [])
     if not items:

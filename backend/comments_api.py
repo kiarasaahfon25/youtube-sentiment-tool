@@ -1,12 +1,4 @@
-from googleapiclient.discovery import build
-from dotenv import load_dotenv
-import os
-
-load_dotenv()
-
-api_key = os.getenv("YT_API_KEY")
-
-youtube = build("youtube", "v3", developerKey=api_key)
+from youtube_client import execute, get_client
 
 YOUTUBE_PAGE_SIZE = 100
 
@@ -33,7 +25,7 @@ def get_comments(video_id, max_results=None):
         else:
             batch_size = YOUTUBE_PAGE_SIZE
 
-        request = youtube.commentThreads().list(
+        request = get_client().commentThreads().list(
             part="snippet",
             videoId=video_id,
             maxResults=batch_size,
@@ -42,7 +34,7 @@ def get_comments(video_id, max_results=None):
             order="relevance",
         )
 
-        response = request.execute()
+        response = execute(request)
         items = response.get("items", [])
 
         if not items:

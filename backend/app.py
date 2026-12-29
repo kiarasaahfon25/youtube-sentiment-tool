@@ -1,5 +1,6 @@
 from typing import Optional
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, model_validator
 from utils import clean_text, extract_video_id
@@ -10,6 +11,7 @@ from embeddings import getEmbedding
 from video_context import build_video_context
 from statistics import calculateSummary
 from topics import extract_top_topics
+from youtube_client import YouTubeError
 #Fast API instance creation
 app = FastAPI(title="YouTube Sentiment API")
 
@@ -20,6 +22,12 @@ app.add_middleware(
     allow_methods=["*"], #Allow ALL HTTP methods (GET, POST, PUT, DELETE, etc.)
     allow_headers=["*"],
 )
+
+
+#Same {"detail": ...} shape as HTTPException, which the side panel already displays
+@app.exception_handler(YouTubeError)
+def handle_youtube_error(request, error):
+    return JSONResponse(status_code=error.status_code, content={"detail": error.message})
 
 
 class VideoRequest(BaseModel):
