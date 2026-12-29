@@ -1,3 +1,5 @@
+import re
+
 import numpy as np
 from bertopic import BERTopic
 from hdbscan import HDBSCAN
@@ -6,7 +8,12 @@ from umap import UMAP
 
 from gemini_labels import generate_cluster_label
 
-TOP_N_TOPICS = 5 #top 5 topics 
+TOP_N_TOPICS = 5 #top 5 topics
+
+#UMAP reduces to 5 dimensions and needs at least 2 more comments than that, otherwise it crashes
+MIN_COMMENTS_FOR_TOPICS = 7
+#BERTopic crashes if all comments together contain fewer than 2 distinct words (e.g. everyone says "first")
+MIN_WORDS_FOR_TOPICS = 2
 
 WEIGHT_SIZE = 0.30
 WEIGHT_LIKES = 0.35
@@ -91,15 +98,24 @@ def _cluster_comments(docs, embeddings, top_n, permissive=False):
     return clusters, topic_model
 
 
+def _has_enough_to_cluster(docs):
+    if len(docs) < MIN_COMMENTS_FOR_TOPICS:
+        return False
+    #same rule BERTopic uses by default: a word is 2 or more characters
+    words = set(re.findall(r"\b\w\w+\b", " ".join(docs).lower()))
+    return len(words) >= MIN_WORDS_FOR_TOPICS
+
+
 def extract_top_topics(comment_results, embeddings, video_title="", top_n=TOP_N_TOPICS):
     """
     Cluster comment embeddings with BERTopic, rank topics, and label with Gemini.
+    Returns an empty list when there is too little text to cluster.
     """
-    if len(comment_results) < 2:
-        return []
-    
     #add all comments to docs
     docs = [c["comment"] for c in comment_results]
+    if not _has_enough_to_cluster(docs):
+        return []
+
     #covert to numpy array for better formatting
     embeddings = np.asarray(embeddings)
 
