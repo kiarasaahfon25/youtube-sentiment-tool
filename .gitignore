@@ -2,3 +2,4 @@
 api-docs.json
 .venv/
 __pycache__/
+backend/cache.db*

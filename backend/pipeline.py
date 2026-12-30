@@ -3,6 +3,10 @@ from embeddings import getEmbedding
 from sklearn.metrics.pairwise import cosine_similarity
 from sentiment import analyze_sentiments
 
+# Increase this when a change to the models, text cleaning or topics would change results.
+# Results saved by older versions are then ignored
+PIPELINE_VERSION = "1"
+
 # Used for tagging/filtering only — does not override sentiment labels
 RELEVANCE_THRESHOLD = 0.20
 # Even low-relevance comments keep most of their sentiment score (0.75–100%)

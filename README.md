@@ -136,6 +136,8 @@ uvicorn app:app --host 127.0.0.1 --port 8000
 
 The first start downloads the models, so it takes longer. Check it is running at http://127.0.0.1:8000/health.
 
+Results are saved in `backend/cache.db` for 24 hours, so reopening a video is instant and uses no API quota. The Refresh button analyzes it again. To clear the cache, stop the backend and delete that file. Change `CACHE_TTL_HOURS` in `backend/cache.py` to keep results for longer or shorter.
+
 ### 5. Load the Chrome Extension
 
 1. Open Chrome.
@@ -152,7 +154,6 @@ chrome://extensions/
 
 ## Future Improvements
 
-* Add persistent caching for previously analyzed videos. Right now I run out of tokens for gemini llm rlly fast as model is called upon refresh
 * Continue to investigate sentiment classifications and assess which ones are wrong and how accurate the model is
 * Add multilingual sentiment support.
 * Deploy backend using Docker and cloud infrastructure.

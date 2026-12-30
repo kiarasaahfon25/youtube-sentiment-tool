@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
@@ -6,7 +7,8 @@ from pydantic import BaseModel, model_validator
 from utils import clean_text, extract_video_id
 from youtube_api import get_video_by_id
 from comments_api import get_comments
-from pipeline import run_pipeline
+from cache import get_cached, save_result
+from pipeline import PIPELINE_VERSION, run_pipeline
 from embeddings import getEmbedding
 from video_context import build_video_context
 from statistics import calculateSummary
@@ -47,6 +49,8 @@ class VideoRequest(BaseModel):
 
 
 class AnalyzeRequest(VideoRequest):
+    refresh: bool = False  # True ignores the saved result and analyzes again
+
     @model_validator(mode="after")
     def validate_max_comments(self):
         if not 1 <= self.max_comments <= MAX_COMMENTS:
@@ -82,6 +86,11 @@ def extract_video_id_endpoint(body: VideoRequest):
 def analyze_video(body: AnalyzeRequest):
     video_id = resolve_video_id(body.url, body.video_id)
 
+    if not body.refresh:
+        cached = get_cached(video_id, body.max_comments, PIPELINE_VERSION)
+        if cached:
+            return {**cached, "cached": True}
+
     video = get_video_by_id(video_id)
     if not video:
         raise HTTPException(status_code=404, detail=f"No video found for ID: {video_id}")
@@ -100,8 +109,9 @@ def analyze_video(body: AnalyzeRequest):
         comment_results, comment_embs, video_title=video["title"]
     )
 
-    return {
+    result = {
         "video_id": video_id,
+        "analyzed_at": datetime.now(timezone.utc).isoformat(),
         "video": {
             "title": video["title"],
             "channel": video["channel"],
@@ -116,3 +126,5 @@ def analyze_video(body: AnalyzeRequest):
         "top_topics": top_topics,
         "comments": comment_results,
     }
+    save_result(video_id, body.max_comments, PIPELINE_VERSION, result)
+    return {**result, "cached": False}

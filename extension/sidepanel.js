@@ -86,26 +86,65 @@ function getVideoId(url) {
   return /^[\w-]{11}$/.test(id || "") ? id : null;
 }
 
-//Change so that when neutral it reflects neutral and 2nd best
-function getOverallLabel(positive, negative) {
-  if (positive >= 55) return { label: "Mostly Positive", tag: "positive", summary: "Majority of viewers reacted positively to content and delivery." };
-  if (negative >= 40) return { label: "Mostly Negative", tag: "negative", summary: "Viewers expressed significant criticism or disappointment." };
-  return { label: "Mixed Sentiment", tag: "neutral", summary: "Comments reflect a mix of positive, neutral, and negative reactions." };
+// Rounds percentages so they always add up to 100 (plain rounding can give 99 or 101)
+function roundToHundred(values) {
+  const rounded = values.map(Math.floor);
+  const total = values.reduce((sum, v) => sum + v, 0);
+  let missing = Math.round(total) - rounded.reduce((sum, v) => sum + v, 0);
+
+  // Give the leftover points to the values that lost the most when rounded down
+  const order = values.map((_, i) => i).sort((a, b) => (values[b] - rounded[b]) - (values[a] - rounded[a]));
+  for (const i of order) {
+    if (missing <= 0) break;
+    rounded[i] += 1;
+    missing -= 1;
+  }
+  return rounded;
 }
 
-function updateScoreRing(score) {
+// Positive and negative must differ by at least this many points to say which way comments lean
+const LEAN_MARGIN = 10;
+
+// Uses the same rounded percentages the panel shows, so the label always matches the numbers
+function getOverallLabel(positive, negative, neutral) {
+  if (positive + negative + neutral === 0) {
+    return { label: "Nothing to Analyze", tag: "neutral", summary: "None of the comments contain text that can be analyzed." };
+  }
+  if (positive > 50) return { label: "Mostly Positive", tag: "positive", summary: "More than half of the comments are positive." };
+  if (negative > 50) return { label: "Mostly Negative", tag: "negative", summary: "More than half of the comments are negative." };
+
+  const difference = positive - negative;
+  const lean = Math.abs(difference) < LEAN_MARGIN ? null : difference > 0 ? "positive" : "negative";
+
+  if (neutral > 50) {
+    if (!lean) return { label: "Mostly Neutral", tag: "neutral", summary: "More than half of the comments are neutral." };
+    return {
+      label: lean === "positive" ? "Mostly Neutral, Leaning Positive" : "Mostly Neutral, Leaning Negative",
+      tag: "neutral",
+      summary: `More than half of the comments are neutral. The rest are more ${lean} overall.`,
+    };
+  }
+
+  if (lean === "positive") return { label: "Leaning Positive", tag: "positive", summary: "More comments are positive than negative, but not a majority." };
+  if (lean === "negative") return { label: "Leaning Negative", tag: "negative", summary: "More comments are negative than positive, but not a majority." };
+  return { label: "Mixed Sentiment", tag: "neutral", summary: "Positive and negative comments are close to even." };
+}
+
+const RING_COLORS = {
+  positive: ["#22c55e", "#4ade80"],
+  neutral: ["#6b7280", "#9ca3af"],
+  negative: ["#ef4444", "#f87171"],
+};
+
+// The ring fills to the positive percentage and takes its colour from the overall label
+function updateScoreRing(positive, tag) {
   const arcLength = 235.6;
-  const filled = (score / 100) * arcLength;
+  const filled = (positive / 100) * arcLength;
   els.scoreArc.setAttribute("stroke-dasharray", `${filled} 314.2`);
 
-  const grad = document.getElementById("sentGrad");
-  if (score >= 55) {
-    grad.innerHTML = `<stop offset="0%" stop-color="#22c55e" /><stop offset="100%" stop-color="#4ade80" />`;
-  } else if (score <= 35) {
-    grad.innerHTML = `<stop offset="0%" stop-color="#ef4444" /><stop offset="100%" stop-color="#f87171" />`;
-  } else {
-    grad.innerHTML = `<stop offset="0%" stop-color="#6b7280" /><stop offset="100%" stop-color="#9ca3af" />`;
-  }
+  const [start, end] = RING_COLORS[tag];
+  document.getElementById("sentGrad").innerHTML =
+    `<stop offset="0%" stop-color="${start}" /><stop offset="100%" stop-color="${end}" />`;
 }
 
 function renderBreakdown(breakdown) {
@@ -175,24 +214,32 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
+// Saved results can be from yesterday, so include the date when it isn't today
+function formatAnalyzedAt(isoTime) {
+  const date = new Date(isoTime);
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (date.toDateString() === new Date().toDateString()) return `at ${time}`;
+  return `${date.toLocaleDateString([], { month: "short", day: "numeric" })} at ${time}`;
+}
+
 function renderAnalysis(data) {
   lastReportData = data;
 
-  const positive = Math.round(data.positive_percentage);
-  const negative = Math.round(data.negative_percentage);
-  const neutral = Math.round(data.neutral_percentage);
-  const overall = positive;
-
-  const { label, tag, summary } = getOverallLabel(positive, negative);
+  const [positive, negative, neutral] = roundToHundred([
+    data.positive_percentage,
+    data.negative_percentage,
+    data.neutral_percentage,
+  ]);
+  const { label, tag, summary } = getOverallLabel(positive, negative, neutral);
 
   els.videoTitle.textContent = data.video.title;
   // At the limit there may be more comments, and YouTube sends the most relevant first
   const hitLimit = data.comments_fetched >= data.max_comments;
   els.commentCount.textContent = `${hitLimit ? "Top " : ""}${data.comments_analyzed.toLocaleString()} comments analyzed`;
-  els.analyzedAt.textContent = `at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  els.analyzedAt.textContent = formatAnalyzedAt(data.analyzed_at);
 
-  els.overallScore.textContent = overall;
-  updateScoreRing(overall);
+  els.overallScore.textContent = `${positive}%`;
+  updateScoreRing(positive, tag);
 
   els.overallTag.textContent = "Overall";
   els.overallTag.className = `section-tag ${tag}-tag`;
@@ -217,8 +264,8 @@ async function getActiveTabUrl() {
   return tab?.url || "";
 }
 
-async function requestAnalysis(url, signal) {
-  const body = { url, max_comments: MAX_COMMENTS };
+async function requestAnalysis(url, refresh, signal) {
+  const body = { url, max_comments: MAX_COMMENTS, refresh };
 
   let response;
   try {
@@ -252,8 +299,9 @@ function cancelCurrentRequest() {
   setLoading(false);
 }
 
-// force: analyze again even if this video is already loading or shown (Refresh and Try again)
-async function analyzeCurrentVideo({ force = false } = {}) {
+// force: send a request even if this video is already loading or shown (Refresh and Try again)
+// refresh: ignore the backend's saved result and analyze from scratch (Refresh only)
+async function analyzeCurrentVideo({ force = false, refresh = false } = {}) {
   const url = await getActiveTabUrl();
   const videoId = getVideoId(url);
 
@@ -275,7 +323,7 @@ async function analyzeCurrentVideo({ force = false } = {}) {
   showStatus("Analyzing comments… This can take a few minutes for videos with a lot of comments.", { loading: true });
 
   try {
-    const data = await requestAnalysis(url, request.signal);
+    const data = await requestAnalysis(url, refresh, request.signal);
     if (request === currentRequest) renderAnalysis(data);
   } catch (error) {
     if (request === currentRequest) {
@@ -289,7 +337,7 @@ async function analyzeCurrentVideo({ force = false } = {}) {
   }
 }
 
-els.refreshBtn.addEventListener("click", () => analyzeCurrentVideo({ force: true }));
+els.refreshBtn.addEventListener("click", () => analyzeCurrentVideo({ force: true, refresh: true }));
 els.retryBtn.addEventListener("click", () => analyzeCurrentVideo({ force: true }));
 
 els.collapseBtn.addEventListener("click", () => {
