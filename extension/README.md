@@ -34,7 +34,7 @@ Edit `sidepanel.js`:
 
 ```javascript
 const API_BASE = "http://127.0.0.1:8000";
-const MAX_COMMENTS = 50;  // set to null to fetch all comments
+const MAX_COMMENTS = 1000;  // the backend allows 1000 at most
 ```
 
 ## Files

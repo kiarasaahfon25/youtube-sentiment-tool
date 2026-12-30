@@ -43,7 +43,6 @@
 #     }
 
 # --- RoBERTa (active) ---
-from transformers import pipeline
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 import torch
 import torch.nn.functional as F
@@ -55,29 +54,37 @@ model = AutoModelForSequenceClassification.from_pretrained(MODEL)
 
 labels = ["negative", "neutral", "positive"]
 
+#Comments scored per model run. Bigger batches use more memory for little extra speed
+BATCH_SIZE = 32
 
 
+def analyze_sentiments(texts):
+    """Score a list of comments in batches. Results are in the same order as the input."""
+    results = [{"sentiment": "neutral", "score": 0.0, "probabilities": {}} for _ in texts]
 
-def analyze_sentiment(text):
-    if not text or not text.strip():
-        return {"sentiment": "neutral", "score": 0.0, "probabilities": {}}
+    #group comments of similar length, so short ones aren't padded to match a very long one
+    order = sorted((i for i, t in enumerate(texts) if t and t.strip()), key=lambda i: len(texts[i]))
 
-    inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
+    for start in range(0, len(order), BATCH_SIZE):
+        batch = order[start:start + BATCH_SIZE]
+        inputs = tokenizer(
+            [texts[i] for i in batch],
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=512,
+        )
 
-    with torch.no_grad():
-        outputs = model(**inputs)
+        with torch.no_grad():
+            outputs = model(**inputs)
 
-    probs = F.softmax(outputs.logits, dim=1)[0]
+        for i, probs in zip(batch, F.softmax(outputs.logits, dim=1).tolist()):
+            probabilities = {label: round(p, 4) for label, p in zip(labels, probs)}
+            top_label = max(probabilities, key=probabilities.get)
+            results[i] = {
+                "sentiment": top_label,
+                "score": probabilities[top_label],
+                "probabilities": probabilities,
+            }
 
-    probabilities = {
-        labels[i]: round(float(probs[i]), 4)
-        for i in range(len(labels))
-    }
-
-    top_label = max(probabilities, key=probabilities.get)
-
-    return {
-        "sentiment": top_label,
-        "score": probabilities[top_label],
-        "probabilities": probabilities
-    }
+    return results

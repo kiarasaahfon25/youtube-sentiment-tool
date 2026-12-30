@@ -1,6 +1,6 @@
 const API_BASE = "http://127.0.0.1:8000";
-// Set to a number (e.g. 50) for faster testing; null fetches all comments
-const MAX_COMMENTS = null;
+// Use a smaller number (e.g. 50) for faster testing. The backend allows 1000 at most
+const MAX_COMMENTS = 1000;
 
 const COLORS = {
   positive: "#22c55e",
@@ -186,7 +186,9 @@ function renderAnalysis(data) {
   const { label, tag, summary } = getOverallLabel(positive, negative);
 
   els.videoTitle.textContent = data.video.title;
-  els.commentCount.textContent = `${data.comments_analyzed.toLocaleString()} comments analyzed`;
+  // At the limit there may be more comments, and YouTube sends the most relevant first
+  const hitLimit = data.comments_fetched >= data.max_comments;
+  els.commentCount.textContent = `${hitLimit ? "Top " : ""}${data.comments_analyzed.toLocaleString()} comments analyzed`;
   els.analyzedAt.textContent = `at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 
   els.overallScore.textContent = overall;
@@ -216,10 +218,7 @@ async function getActiveTabUrl() {
 }
 
 async function requestAnalysis(url, signal) {
-  const body = { url };
-  if (MAX_COMMENTS !== null) {
-    body.max_comments = MAX_COMMENTS;
-  }
+  const body = { url, max_comments: MAX_COMMENTS };
 
   let response;
   try {

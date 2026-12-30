@@ -30,10 +30,14 @@ def handle_youtube_error(request, error):
     return JSONResponse(status_code=error.status_code, content={"detail": error.message})
 
 
+#Most comments analyzed per video, to limit waiting time and YouTube quota
+MAX_COMMENTS = 1000
+
+
 class VideoRequest(BaseModel):
     url: Optional[str] = None #if no string is passed, defualt is none
     video_id: Optional[str] = None
-    max_comments: Optional[int] = None  # None = all comments; use e.g. 20 for testing
+    max_comments: int = MAX_COMMENTS  # use e.g. 20 for testing
 
     @model_validator(mode="after")
     def require_url_or_video_id(self):
@@ -45,8 +49,8 @@ class VideoRequest(BaseModel):
 class AnalyzeRequest(VideoRequest):
     @model_validator(mode="after")
     def validate_max_comments(self):
-        if self.max_comments is not None and self.max_comments < 1:
-            raise ValueError("max_comments must be at least 1 when provided.")
+        if not 1 <= self.max_comments <= MAX_COMMENTS:
+            raise ValueError(f"max_comments must be between 1 and {MAX_COMMENTS}.")
         return self
 
 

@@ -1,7 +1,7 @@
 from utils import clean_text
 from embeddings import getEmbedding
 from sklearn.metrics.pairwise import cosine_similarity
-from sentiment import analyze_sentiment
+from sentiment import analyze_sentiments
 
 # Used for tagging/filtering only — does not override sentiment labels
 RELEVANCE_THRESHOLD = 0.20
@@ -31,10 +31,11 @@ def run_pipeline(comments, video_context_emb, query_emb=None, return_embeddings=
 
     texts = [p["comment"] for p in processed]
     comment_embs = getEmbedding(texts)
+    sentiments = analyze_sentiments(texts)
 
     results = []
 
-    for entry, emb in zip(processed, comment_embs):
+    for entry, emb, sentiment in zip(processed, comment_embs, sentiments):
         comment = entry["comment"]
         context_relevance = cosine_similarity([video_context_emb], [emb])[0][0]
         
@@ -45,7 +46,6 @@ def run_pipeline(comments, video_context_emb, query_emb=None, return_embeddings=
         else:
             relevance = context_relevance
 
-        sentiment = analyze_sentiment(comment)
         raw_score = float(sentiment["score"])
         relevance = float(relevance)
 
