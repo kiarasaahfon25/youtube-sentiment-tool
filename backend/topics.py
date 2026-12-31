@@ -6,7 +6,7 @@ from hdbscan import HDBSCAN
 from sklearn.metrics.pairwise import cosine_similarity
 from umap import UMAP
 
-from gemini_labels import generate_cluster_label
+from gemini_labels import generate_topic_labels
 
 TOP_N_TOPICS = 5 #top 5 topics
 
@@ -165,17 +165,20 @@ def extract_top_topics(comment_results, embeddings, video_title="", top_n=TOP_N_
     cluster_stats.sort(key=lambda c: c["rank_score"], reverse=True)
     top_clusters = cluster_stats[:top_n]
 
-    topics = []
-    for rank, cluster in enumerate(top_clusters, start=1):
+    for cluster in top_clusters:
         sorted_by_likes = sorted(
             zip(cluster["texts"], [comment_results[i].get("likes", 0) for i in cluster["indices"]]),
             key=lambda x: x[1],
             reverse=True,
         )
         #ensures that the comments we send to llm are representative of overall sentiment (more likes means more people might feel the same way)
-        sample_comments = [text for text, _ in sorted_by_likes[:8]]
-        label = generate_cluster_label(sample_comments, video_title=video_title)
+        cluster["sample_comments"] = [text for text, _ in sorted_by_likes[:8]]
 
+    #one request names every topic
+    labels = generate_topic_labels([c["sample_comments"] for c in top_clusters], video_title=video_title)
+
+    topics = []
+    for rank, (cluster, label) in enumerate(zip(top_clusters, labels), start=1):
         topics.append({
             "rank": rank,
             "label": label,
@@ -185,7 +188,7 @@ def extract_top_topics(comment_results, embeddings, video_title="", top_n=TOP_N_
             "total_likes": cluster["total_likes"],
             "cohesion_score": round(cluster["cohesion"], 4),
             "rank_score": cluster["rank_score"],
-            "sample_comments": sample_comments[:5],
+            "sample_comments": cluster["sample_comments"][:5],
         })
 
     return topics

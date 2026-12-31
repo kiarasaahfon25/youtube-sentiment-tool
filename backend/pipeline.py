@@ -5,7 +5,7 @@ from sentiment import analyze_sentiments
 
 # Increase this when a change to the models, text cleaning or topics would change results.
 # Results saved by older versions are then ignored
-PIPELINE_VERSION = "1"
+PIPELINE_VERSION = "2"
 
 # Used for tagging/filtering only — does not override sentiment labels
 RELEVANCE_THRESHOLD = 0.20
